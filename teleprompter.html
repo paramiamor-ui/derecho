@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Teleprompter – Constitución Mexicana</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --accent: #f5a623;
+    --bg: #0a0a0a;
+    --surface: #111;
+    --text: #ffffff;
+    --muted: #888;
+    --radius: 10px;
+    --font: 'Georgia', serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 24px 16px 32px;
+  }
+
+  h1 {
+    font-size: 15px;
+    font-weight: 400;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 20px;
+    text-align: center;
+  }
+
+  #tp-wrapper {
+    position: relative;
+    width: 100%;
+    max-width: 720px;
+    height: 60vh;
+    min-height: 280px;
+    background: #000;
+    border-radius: var(--radius);
+    border: 1px solid #222;
+    overflow: hidden;
+  }
+
+  #tp-fade-top, #tp-fade-bottom {
+    position: absolute; left: 0; right: 0; height: 100px;
+    pointer-events: none; z-index: 2;
+  }
+  #tp-fade-top    { top: 0;    background: linear-gradient(to bottom, #000 0%, transparent 100%); }
+  #tp-fade-bottom { bottom: 0; background: linear-gradient(to top,   #000 0%, transparent 100%); }
+
+  #tp-line {
+    position: absolute; top: 50%; left: 0; right: 0;
+    height: 2px; background: var(--accent);
+    transform: translateY(-50%); z-index: 3;
+    pointer-events: none;
+  }
+  #tp-line::before, #tp-line::after {
+    content: '';
+    position: absolute; top: 50%;
+    transform: translateY(-50%);
+    width: 8px; height: 8px;
+    border-radius: 50%; background: var(--accent);
+  }
+  #tp-line::before { left: 16px; }
+  #tp-line::after  { right: 16px; }
+
+  #tp-scroll {
+    height: 100%;
+    overflow: hidden;
+    padding: 45vh 40px;
+  }
+
+  #tp-text {
+    font-size: 24px;
+    line-height: 1.9;
+    color: #fff;
+    white-space: pre-wrap;
+  }
+
+  #progress-wrap {
+    width: 100%; max-width: 720px;
+    height: 3px; background: #222;
+    border-radius: 2px; margin-top: 10px; overflow: hidden;
+  }
+  #progress-fill {
+    height: 100%; width: 0%; background: var(--accent);
+    transition: width 0.1s linear; border-radius: 2px;
+  }
+
+  #controls {
+    display: flex; align-items: center; gap: 12px;
+    flex-wrap: wrap; margin-top: 18px;
+    width: 100%; max-width: 720px;
+  }
+
+  button {
+    display: flex; align-items: center; gap: 6px;
+    padding: 8px 18px; font-size: 14px;
+    background: transparent;
+    border: 1px solid #333;
+    border-radius: var(--radius);
+    color: #fff; cursor: pointer;
+    font-family: var(--font);
+    transition: background 0.15s, border-color 0.15s;
+  }
+  button:hover { background: #1a1a1a; border-color: #555; }
+  button svg { width: 16px; height: 16px; fill: currentColor; flex-shrink: 0; }
+
+  .ctrl-group {
+    display: flex; align-items: center; gap: 8px;
+    margin-left: auto;
+  }
+  .ctrl-group label { font-size: 12px; color: var(--muted); letter-spacing: 0.06em; }
+
+  input[type=range] {
+    -webkit-appearance: none; appearance: none;
+    width: 110px; height: 4px;
+    background: #333; border-radius: 2px; outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px; height: 16px;
+    border-radius: 50%; background: var(--accent); cursor: pointer;
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 16px; height: 16px;
+    border-radius: 50%; background: var(--accent); cursor: pointer; border: none;
+  }
+
+  #speed-val {
+    font-size: 13px; font-weight: 600;
+    color: var(--accent); min-width: 20px; text-align: center;
+  }
+
+  @media (max-width: 500px) {
+    #tp-text { font-size: 18px; }
+    #tp-scroll { padding: 45vh 20px; }
+    .ctrl-group { margin-left: 0; width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<h1>Teleprompter &nbsp;·&nbsp; Constitución Mexicana</h1>
+
+<div id="tp-wrapper">
+  <div id="tp-fade-top"></div>
+  <div id="tp-fade-bottom"></div>
+  <div id="tp-line"></div>
+  <div id="tp-scroll">
+    <div id="tp-text"></div>
+  </div>
+</div>
+
+<div id="progress-wrap"><div id="progress-fill"></div></div>
+
+<div id="controls">
+  <button id="btn-play">
+    <svg id="icon-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+    <svg id="icon-pause" viewBox="0 0 24 24" style="display:none"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+    <span id="btn-label">Iniciar</span>
+  </button>
+  <button id="btn-reset">
+    <svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg>
+    Reiniciar
+  </button>
+
+  <div class="ctrl-group">
+    <label>VELOCIDAD</label>
+    <input type="range" id="speed-range" min="1" max="10" value="3" step="1" />
+    <span id="speed-val">3</span>
+  </div>
+  <div class="ctrl-group">
+    <label>TEXTO</label>
+    <input type="range" id="font-range" min="14" max="40" value="24" step="1" />
+  </div>
+</div>
+
+<script>
+const texto = `[Inicio del video]
+
+Hola, hoy voy a hablar sobre tres temas muy importantes dentro de la Constitución Política de los Estados Unidos Mexicanos: las garantías individuales, los derechos laborales y el derecho agrario.
+
+La Constitución Mexicana fue promulgada el 5 de febrero de 1917 y desde entonces se convirtió en la base legal de todo el país. Está dividida en dos partes principales. La primera es la parte dogmática, donde se encuentran los derechos y libertades de las personas. La segunda es la parte orgánica, que explica cómo se divide el poder entre el Ejecutivo, Legislativo y Judicial.
+
+Algo interesante es que las garantías individuales no aparecieron solamente en 1917. Sus antecedentes vienen desde 1814, en Apatzingán, cuando José María Morelos y Pavón impulsó ideas relacionadas con la igualdad y la libertad. Después, la Constitución de 1857 también reconoció los derechos del hombre y estableció que todas las autoridades debían respetarlos. Sin embargo, durante el gobierno de Porfirio Díaz muchas veces esos derechos no se cumplían en la práctica.
+
+Por eso, en la Constitución de 1917 se buscó fortalecer realmente esos derechos y garantizar que sí fueran respetados. Más adelante, en 2011, ocurrió una reforma muy importante donde el capítulo dejó de llamarse "Garantías individuales" y pasó a llamarse "Derechos humanos y sus garantías". Este cambio fue muy significativo porque amplió la protección de los derechos humanos y tomó en cuenta también los tratados internacionales firmados por México.
+
+El artículo 1 es considerado el más importante porque establece la protección de los derechos humanos para todas las personas que estén en territorio mexicano, sin importar su nacionalidad. Además, en este capítulo también se reconocen derechos como la educación, la igualdad entre hombres y mujeres, la libertad de expresión, el derecho de petición, la libre asociación y el acceso a la justicia.
+
+Ahora hablaré sobre los derechos laborales. El derecho laboral es la rama que regula la relación entre trabajadores y patrones. Todo esto se encuentra principalmente en el artículo 123 de la Constitución.
+
+Para entender por qué surgieron estos derechos, hay que recordar las malas condiciones laborales que existían durante el Porfiriato. Los trabajadores tenían jornadas muy largas, salarios bajos y prácticamente ninguna protección legal. Dos ejemplos muy importantes fueron las huelgas de Cananea en Sonora en 1906 y la de Río Blanco en Veracruz en 1907. Estas luchas obreras fueron una de las causas que impulsaron la Revolución Mexicana.
+
+Como respuesta a estas problemáticas, el artículo 123 reconoció derechos fundamentales para los trabajadores, como el salario mínimo, la jornada máxima de ocho horas, las vacaciones, la seguridad social, la libertad sindical y el derecho a huelga.
+
+Sin embargo, actualmente todavía existen muchos problemas laborales en México. Aunque los derechos están escritos en la ley, muchas veces no se respetan. Hay personas que trabajan sin seguro, sin prestaciones o con salarios injustos porque necesitan el empleo y no tienen otra opción. Además, las mujeres siguen enfrentando discriminación y desigualdad salarial en muchos espacios laborales.
+
+Finalmente, hablaré sobre el derecho agrario. Esta rama del derecho regula todo lo relacionado con las tierras, la producción agrícola y los derechos de los campesinos.
+
+Durante el Porfiriato, la mayoría de las tierras estaban concentradas en manos de muy pocas personas. Se calcula que aproximadamente el 97 por ciento de las tierras cultivables pertenecían al 1 por ciento de la población. Esta desigualdad fue una de las principales causas de la Revolución Mexicana.
+
+Por eso, en la Constitución de 1917 se creó el artículo 27, donde se estableció que las tierras y aguas pertenecen originalmente a la Nación. Gracias a este artículo nació el ejido, que permitió repartir tierras a los campesinos para que pudieran trabajarlas.
+
+El ejido se convirtió en una de las bases más importantes de la reforma agraria en México. Sin embargo, en 1992, durante el gobierno de Carlos Salinas de Gortari, el artículo 27 fue modificado y se permitió que los ejidatarios pudieran vender sus tierras.
+
+Actualmente, el derecho agrario sigue siendo muy importante, especialmente porque muchos campesinos todavía desconocen sus derechos y eso puede hacerlos vulnerables frente a personas o grupos que intentan quitarles sus tierras.
+
+En conclusión, las garantías individuales, los derechos laborales y el derecho agrario son fundamentales para la sociedad mexicana porque buscan proteger la dignidad, la igualdad y los derechos de todas las personas. Aunque México ha avanzado mucho desde la Constitución de 1917, todavía existen retos importantes para lograr que estos derechos se respeten completamente en la vida diaria.
+
+[Fin del video]`;
+
+document.getElementById('tp-text').textContent = texto;
+
+const scrollEl = document.getElementById('tp-scroll');
+const progressFill = document.getElementById('progress-fill');
+const btnPlay = document.getElementById('btn-play');
+const btnLabel = document.getElementById('btn-label');
+const iconPlay = document.getElementById('icon-play');
+const iconPause = document.getElementById('icon-pause');
+const speedRange = document.getElementById('speed-range');
+const speedVal = document.getElementById('speed-val');
+const fontRange = document.getElementById('font-range');
+
+let running = false, animId = null, pos = 0, lastTs = null;
+
+function maxScroll() {
+  return document.getElementById('tp-text').scrollHeight - scrollEl.clientHeight + scrollEl.clientHeight * 0.45;
+}
+function speed() { return parseFloat(speedRange.value) * 14; }
+
+function updateProgress() {
+  const pct = Math.min(100, (pos / maxScroll()) * 100);
+  progressFill.style.width = pct.toFixed(1) + '%';
+}
+
+function step(ts) {
+  if (!lastTs) lastTs = ts;
+  pos += speed() * (ts - lastTs) / 1000;
+  lastTs = ts;
+  if (pos >= maxScroll()) { pos = maxScroll(); scrollEl.scrollTop = pos; updateProgress(); stop(); return; }
+  scrollEl.scrollTop = pos;
+  updateProgress();
+  animId = requestAnimationFrame(step);
+}
+
+function play() {
+  running = true; lastTs = null;
+  btnLabel.textContent = 'Pausar';
+  iconPlay.style.display = 'none'; iconPause.style.display = '';
+  animId = requestAnimationFrame(step);
+}
+
+function stop() {
+  running = false;
+  if (animId) cancelAnimationFrame(animId); animId = null;
+  btnLabel.textContent = 'Iniciar';
+  iconPlay.style.display = ''; iconPause.style.display = 'none';
+}
+
+btnPlay.addEventListener('click', () => running ? stop() : play());
+document.getElementById('btn-reset').addEventListener('click', () => { stop(); pos = 0; scrollEl.scrollTop = 0; updateProgress(); });
+speedRange.addEventListener('input', () => speedVal.textContent = speedRange.value);
+fontRange.addEventListener('input', () => document.getElementById('tp-text').style.fontSize = fontRange.value + 'px');
+</script>
+</body>
+</html>
